@@ -1,0 +1,21 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "adf-customer-account-dev"
+		},
+		"AzureDataLakeStorage1_accountKey": {
+			"value": ""
+		},
+		"AzureDataLakeStorage1_properties_typeProperties_url": {
+			"value": "https://stcustomeracctdev.dfs.core.windows.net/"
+		},
+		"LS_AzureSqlDB_properties_typeProperties_server": {
+			"value": "sql-customer-analysis-99.database.windows.net"
+		},
+		"LS_AzureSqlDB_properties_typeProperties_database": {
+			"value": "sqldb_customer_analysis"
+		}
+	}
+}

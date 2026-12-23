@@ -1,0 +1,160 @@
+{
+	"name": "loans_scd_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Loans",
+						"type": "DatasetReference"
+					},
+					"name": "silverLoans"
+				},
+				{
+					"dataset": {
+						"referenceName": "AzureSqlLoanstbl",
+						"type": "DatasetReference"
+					},
+					"name": "targetloans"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "AzureSqlLoanstbl",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				},
+				{
+					"dataset": {
+						"referenceName": "AzureSqlLoanstbl",
+						"type": "DatasetReference"
+					},
+					"name": "sink2",
+					"description": "Export data to AzureSqlLoantbl"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				},
+				{
+					"name": "HashGenerate"
+				},
+				{
+					"name": "join1"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "alterRow1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          loan_id as string,",
+				"          customer_id as string,",
+				"          loan_amount as string,",
+				"          interest_rate as decimal(10,2),",
+				"          loan_term as string,",
+				"          rnloan as integer",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> silverLoans",
+				"source(output(",
+				"          loan_id as string,",
+				"          customer_id as string,",
+				"          loan_amount as decimal(18,2),",
+				"          interest_rate as decimal(10,2),",
+				"          loan_term as string,",
+				"          nrloan as integer,",
+				"          hash_key as string",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> targetloans",
+				"silverLoans select(mapColumn(",
+				"          src_loan_id = loan_id,",
+				"          src_customer_id = customer_id,",
+				"          src_loan_amount = loan_amount,",
+				"          src_interest_rate = interest_rate,",
+				"          src_loan_term = loan_term",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 derive(src_hash = sha2(256,src_customer_id, src_loan_amount, src_interest_rate, src_loan_term)) ~> HashGenerate",
+				"HashGenerate, targetloans join(src_loan_id == loan_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join1",
+				"join1 split(isNull(loan_id),",
+				"     src_hash != iifNull(hash_key, ''),",
+				"     disjoint: false) ~> split1@(insert, update)",
+				"split1@update alterRow(updateIf(true())) ~> alterRow1",
+				"split1@insert sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          loan_id as string,",
+				"          customer_id as string,",
+				"          loan_amount as decimal(18,2),",
+				"          interest_rate as decimal(10,2),",
+				"          loan_term as string,",
+				"          nrloan as integer,",
+				"          hash_key as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          loan_id = src_loan_id,",
+				"          customer_id = src_customer_id,",
+				"          loan_amount = src_loan_amount,",
+				"          interest_rate = src_interest_rate,",
+				"          loan_term = src_loan_term,",
+				"          nrloan,",
+				"          hash_key = src_hash",
+				"     )) ~> sink1",
+				"alterRow1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          loan_id as string,",
+				"          customer_id as string,",
+				"          loan_amount as decimal(18,2),",
+				"          interest_rate as decimal(10,2),",
+				"          loan_term as string,",
+				"          nrloan as integer,",
+				"          hash_key as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          loan_id = src_loan_id,",
+				"          customer_id = src_customer_id,",
+				"          loan_amount = src_loan_amount,",
+				"          interest_rate = src_interest_rate,",
+				"          loan_term = src_loan_term,",
+				"          nrloan,",
+				"          hash_key = src_hash",
+				"     )) ~> sink2"
+			]
+		}
+	}
+}

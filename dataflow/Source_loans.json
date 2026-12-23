@@ -1,0 +1,77 @@
+{
+	"name": "Source_loans",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DelimitedText3",
+						"type": "DatasetReference"
+					},
+					"name": "Source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Loans",
+						"type": "DatasetReference"
+					},
+					"name": "SinkSilverLoans"
+				}
+			],
+			"transformations": [
+				{
+					"name": "FilterBeforeValidAccounts",
+					"description": "!isNull(account_id) && !isNull(customer_id)"
+				},
+				{
+					"name": "FilterUniqueLoans"
+				},
+				{
+					"name": "windowloansetup"
+				},
+				{
+					"name": "DerivedLoans"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          loan_id as string,",
+				"          customer_id as string,",
+				"          loan_amount as string,",
+				"          interest_rate as string,",
+				"          loan_term as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     partitionBy('roundRobin', 2)) ~> Source",
+				"Source filter(!isNull(loan_id) && !isNull(customer_id)) ~> FilterBeforeValidAccounts",
+				"windowloansetup filter(rnloan == 1) ~> FilterUniqueLoans",
+				"FilterBeforeValidAccounts window(over(loan_id),",
+				"     asc(loan_id, true),",
+				"     rnloan = rowNumber()) ~> windowloansetup",
+				"FilterUniqueLoans derive(interest_rate = toDecimal(interest_rate)) ~> DerivedLoans",
+				"DerivedLoans sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          loan_id as string,",
+				"          customer_id as string,",
+				"          loan_amount as string,",
+				"          interest_rate as decimal(10,2),",
+				"          loan_term as string,",
+				"          rnloan as integer",
+				"     ),",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     saveOrder: 1) ~> SinkSilverLoans"
+			]
+		}
+	}
+}

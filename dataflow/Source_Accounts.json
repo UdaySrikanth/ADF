@@ -1,0 +1,75 @@
+{
+	"name": "Source_Accounts",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DelimitedText1",
+						"type": "DatasetReference"
+					},
+					"name": "Source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Accounts",
+						"type": "DatasetReference"
+					},
+					"name": "SinkSilverAccounts"
+				}
+			],
+			"transformations": [
+				{
+					"name": "FilterBeforeValidAccounts",
+					"description": "!isNull(account_id) && !isNull(customer_id)"
+				},
+				{
+					"name": "WindowAccountsDedup"
+				},
+				{
+					"name": "FilterUniqueAccounts"
+				},
+				{
+					"name": "DerivedAccounts"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          account_id as string,",
+				"          customer_id as string,",
+				"          account_type as string,",
+				"          balance as string",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     partitionBy('roundRobin', 2)) ~> Source",
+				"Source filter(!isNull(account_id) && !isNull(customer_id)) ~> FilterBeforeValidAccounts",
+				"FilterBeforeValidAccounts window(over(account_id),",
+				"     asc(account_id, true),",
+				"     rn = rowNumber()) ~> WindowAccountsDedup",
+				"WindowAccountsDedup filter(rn == 1) ~> FilterUniqueAccounts",
+				"FilterUniqueAccounts derive(account_type = trim(account_type),",
+				"          balance = toDecimal(balance)) ~> DerivedAccounts",
+				"DerivedAccounts sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     truncate: true,",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     mapColumn(",
+				"          account_id,",
+				"          customer_id,",
+				"          account_type,",
+				"          balance",
+				"     )) ~> SinkSilverAccounts"
+			]
+		}
+	}
+}

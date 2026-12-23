@@ -1,0 +1,147 @@
+{
+	"name": "accounts_scd_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Accounts",
+						"type": "DatasetReference"
+					},
+					"name": "silverAccounts"
+				},
+				{
+					"dataset": {
+						"referenceName": "AzureSqlTable1",
+						"type": "DatasetReference"
+					},
+					"name": "targetaccounts"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "AzureSqlTable1",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				},
+				{
+					"dataset": {
+						"referenceName": "AzureSqlTable1",
+						"type": "DatasetReference"
+					},
+					"name": "sink2"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				},
+				{
+					"name": "HashGenerate"
+				},
+				{
+					"name": "join1"
+				},
+				{
+					"name": "splitRows"
+				},
+				{
+					"name": "alterRow1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          account_id as string,",
+				"          customer_id as string,",
+				"          account_type as string,",
+				"          balance as decimal(10,2)",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> silverAccounts",
+				"source(output(",
+				"          account_Id as string,",
+				"          customer_id as string,",
+				"          account_type as string,",
+				"          balance as decimal(18,2),",
+				"          hash_key as string",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> targetaccounts",
+				"silverAccounts select(mapColumn(",
+				"          src_account_id = account_id,",
+				"          src_customer_id = customer_id,",
+				"          src_account_type = account_type,",
+				"          src_balance = balance",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 derive(src_hash = sha2(256,src_customer_id,src_account_type,src_balance)) ~> HashGenerate",
+				"HashGenerate, targetaccounts join(src_account_id == account_Id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join1",
+				"join1 split(isNull(account_Id),",
+				"     src_hash!=iifNull(hash_key,''),",
+				"     disjoint: false) ~> splitRows@(insert, update)",
+				"splitRows@update alterRow(updateIf(true())) ~> alterRow1",
+				"splitRows@insert sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          account_Id as string,",
+				"          customer_id as string,",
+				"          account_type as string,",
+				"          balance as decimal(18,2),",
+				"          hash_key as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          account_Id = src_account_id,",
+				"          customer_id = src_customer_id,",
+				"          account_type = src_account_type,",
+				"          balance = src_balance,",
+				"          hash_key = src_hash",
+				"     )) ~> sink1",
+				"alterRow1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          account_Id as string,",
+				"          customer_id as string,",
+				"          account_type as string,",
+				"          balance as decimal(18,2),",
+				"          hash_key as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:false,",
+				"     updateable:true,",
+				"     upsertable:false,",
+				"     keys:['account_Id'],",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          account_Id = src_account_id,",
+				"          customer_id = src_customer_id,",
+				"          account_type = src_account_type,",
+				"          balance = src_balance,",
+				"          hash_key = src_hash",
+				"     )) ~> sink2"
+			]
+		}
+	}
+}

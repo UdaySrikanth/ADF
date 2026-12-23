@@ -1,0 +1,16 @@
+{
+	"name": "adf-customer-account-dev",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "canadacentral",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "4ab1b9fe-15b1-413c-bc88-5227726b96d1",
+		"tenantId": "0718c4f6-056e-415c-bb9c-6b85e49d90d2"
+	}
+}
